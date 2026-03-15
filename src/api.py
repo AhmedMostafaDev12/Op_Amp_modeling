@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import numpy as np
 import onnxruntime as ort
@@ -11,6 +12,13 @@ app = FastAPI(
     title       = "OpAmp AI",
     description = "Inverting amplifier output predictor — powered by ONNX",
     version     = "1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins  = ["*"],
+    allow_methods  = ["*"],
+    allow_headers  = ["*"],
 )
 
 # ── Load model once at startup ────────────────────────────────────
