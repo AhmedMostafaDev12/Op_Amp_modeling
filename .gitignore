@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.env
+
+# Training only
+data/
+
+
+# Keep these for deployment 
+# outputs/opamp_model.onnx
+# outputs/scaler_X.pkl
+# outputs/scaler_y.pkl
