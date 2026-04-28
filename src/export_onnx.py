@@ -1,32 +1,30 @@
+import os
 import torch
 import joblib
-import os
-from config import Config
 
 
-def export_onnx(model, scaler_X, scaler_y, cfg=Config):
+def export_onnx(model, scaler_X, scaler_y, input_dim, onnx_path,
+                scaler_x_path, scaler_y_path):
     model.eval()
-    os.makedirs('outputs', exist_ok=True)
+    os.makedirs(os.path.dirname(onnx_path) or '.', exist_ok=True)
 
     device = next(model.parameters()).device
-    dummy_input = torch.randn(1, 4).to(device)
+    dummy_input = torch.randn(1, input_dim).to(device)
 
     torch.onnx.export(
         model,
         dummy_input,
-        cfg.ONNX_PATH,
-        input_names   = ['input'],
-        output_names  = ['output'],
-        dynamic_axes  = {
-            'input':  {0: 'batch_size'},
-            'output': {0: 'batch_size'}
-        },
-        opset_version = 13
+        onnx_path,
+        input_names  = ['input'],
+        output_names = ['output'],
+        dynamic_axes = {'input': {0: 'batch_size'},
+                        'output': {0: 'batch_size'}},
+        opset_version = 13,
     )
 
-    joblib.dump(scaler_X, cfg.SCALER_X)
-    joblib.dump(scaler_y, cfg.SCALER_Y)
+    joblib.dump(scaler_X, scaler_x_path)
+    joblib.dump(scaler_y, scaler_y_path)
 
-    print(f"✔ ONNX model saved  → {cfg.ONNX_PATH}")
-    print(f"✔ scaler_X saved    → {cfg.SCALER_X}")
-    print(f"✔ scaler_y saved    → {cfg.SCALER_Y}")
+    print(f"   ONNX -> {onnx_path}")
+    print(f"   scaler_X -> {scaler_x_path}")
+    print(f"   scaler_y -> {scaler_y_path}")

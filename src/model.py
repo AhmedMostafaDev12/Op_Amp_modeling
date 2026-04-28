@@ -1,14 +1,17 @@
 import torch.nn as nn
 
+
 class OpAmpNet(nn.Module):
-    def __init__(self):
+    """Tiny MLP — variants are essentially linear with saturation, so two
+    hidden layers are plenty. Width = max(32, 8*input_dim)."""
+
+    def __init__(self, input_dim: int, hidden: int = 64):
         super().__init__()
+        h = max(hidden, 8 * input_dim)
         self.net = nn.Sequential(
-            nn.Linear(4,   64),  nn.ReLU(),
-            nn.Linear(64, 128),  nn.ReLU(),
-            nn.Linear(128, 64),  nn.ReLU(),
-            nn.Linear(64,  32),  nn.ReLU(),
-            nn.Linear(32,   1)
+            nn.Linear(input_dim, h), nn.ReLU(),
+            nn.Linear(h,        h), nn.ReLU(),
+            nn.Linear(h,        1),
         )
 
     def forward(self, x):

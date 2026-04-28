@@ -1,5 +1,6 @@
-import torch
 import os
+import sys
+import torch
 from config import Config
 from src.dataset import load_data
 from src.model import OpAmpNet
@@ -10,37 +11,43 @@ from src.export_onnx import export_onnx
 cfg = Config()
 
 
-# ── Step 2: Load & preprocess ─────────────────────────────────────
-print("\n── Step 2: Loading data ─────────────────────────────────────")
-train_loader, test_loader, X_test, y_test, scaler_X, scaler_y = load_data(cfg)
+def run(variant: str):
+    print(f"\n========== {variant.upper()} ==========")
+    train_loader, test_loader, X_test, y_test, scaler_X, scaler_y = load_data(variant, cfg)
 
-# ── Step 3: Train ─────────────────────────────────────────────────
-print("\n── Step 3: Training ─────────────────────────────────────────")
-model = OpAmpNet()
-model, train_losses, test_losses, device = train(
-    model, train_loader, test_loader, X_test, y_test, cfg
-)
+    input_dim = X_test.shape[1]
+    model = OpAmpNet(input_dim=input_dim)
 
-# ── Step 4: Evaluate ──────────────────────────────────────────────
-print("\n── Step 4: Evaluating ───────────────────────────────────────")
-evaluate(model, X_test, y_test, scaler_y, train_losses, test_losses, device, cfg)
+    model_path = cfg.model_path(variant)
+    plot_path  = cfg.plot_path(variant)
 
-# ── Step 5: Save PyTorch model ────────────────────────────────────
-print("\n── Step 5: Saving PyTorch model ─────────────────────────────")
-os.makedirs('outputs', exist_ok=True)
-torch.save({
-    'epoch':       cfg.EPOCHS,
-    'model_state': model.state_dict(),
-    'scaler_X':    scaler_X,
-    'scaler_y':    scaler_y,
-}, cfg.MODEL_PATH)
-print(f"✔ PyTorch model saved → {cfg.MODEL_PATH}")
+    model, train_losses, test_losses, device = train(
+        model, train_loader, test_loader, X_test, y_test, model_path, cfg
+    )
 
-# ── Step 6: Export ONNX ───────────────────────────────────────────
-print("\n── Step 6: Exporting to ONNX ────────────────────────────────")
-export_onnx(model, scaler_X, scaler_y, cfg)
+    evaluate(model, X_test, y_test, scaler_y,
+             train_losses, test_losses, device, plot_path)
 
-print("\n✅ All done!")
-print(f"   PyTorch → {cfg.MODEL_PATH}")
-print(f"   ONNX    → {cfg.ONNX_PATH}")
-print(f"   Plots   → {cfg.PLOT_PATH}")
+    os.makedirs(cfg.OUTPUT_DIR, exist_ok=True)
+    torch.save({
+        'epoch':       cfg.EPOCHS,
+        'model_state': model.state_dict(),
+        'scaler_X':    scaler_X,
+        'scaler_y':    scaler_y,
+        'input_dim':   input_dim,
+    }, model_path)
+
+    export_onnx(model, scaler_X, scaler_y, input_dim,
+                cfg.onnx_path(variant),
+                cfg.scaler_x_path(variant),
+                cfg.scaler_y_path(variant))
+
+
+if __name__ == '__main__':
+    targets = sys.argv[1:] or list(cfg.VARIANTS.keys())
+    for v in targets:
+        if v not in cfg.VARIANTS:
+            print(f"!! unknown variant '{v}', skipping. known: {list(cfg.VARIANTS)}")
+            continue
+        run(v)
+    print("\n done.")
